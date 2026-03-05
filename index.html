@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>夜市對對碰 - 華語學習遊戲</title>
+    <style>
+        :root {
+            --bg-color: #fdf5e6;
+            --card-back: #b22222;
+            --card-front: #ffffff;
+            --text-color: #3e2723;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            font-family: "Microsoft JhengHei", "Heiti TC", sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            margin: 0;
+            padding: 20px 20px 80px 20px; /* 底部預留按鈕空間 */
+            color: var(--text-color);
+        }
+
+        h1 { color: #8b0000; margin-bottom: 5px; text-align: center; }
+        .mode-title { font-size: 1.2em; color: #d32f2f; font-weight: bold; margin-bottom: 10px;}
+        .instructions { margin-bottom: 20px; font-size: 1.1em; text-align: center; line-height: 1.6;}
+
+        /* 遊戲區域 */
+        .game-container {
+            display: grid;
+            grid-template-columns: repeat(5, 120px);
+            grid-gap: 15px;
+            perspective: 1000px;
+        }
+
+        @media (max-width: 650px) {
+            .game-container { grid-template-columns: repeat(3, 100px); }
+        }
+
+        .card {
+            width: 120px;
+            height: 150px;
+            position: relative;
+            transform-style: preserve-3d;
+            transition: transform 0.6s;
+            cursor: pointer;
+        }
+
+        .card.flipped { transform: rotateY(180deg); }
+        .card.matched { display: none; /* 配對後隱藏原卡牌 */ }
+
+        /* 第一頁(正面)的選取狀態特效 */
+        .card.selected .card-front {
+            border: 4px solid #ffcc00;
+            box-shadow: 0 0 15px #ffcc00;
+        }
+
+        .card-face {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            backface-visibility: hidden;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            border-radius: 12px;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+            border: 2px solid #d32f2f;
+        }
+
+        .card-back {
+            background-color: var(--card-back);
+            background-image: radial-gradient(circle, #d32f2f 10%, transparent 10%);
+            background-size: 20px 20px;
+        }
+
+        .card-front {
+            background-color: var(--card-front);
+            transform: rotateY(180deg);
+            padding: 10px;
+            text-align: center;
+            box-sizing: border-box;
+        }
+
+        .card-front img {
+            max-width: 90%;
+            max-height: 70%;
+            object-fit: contain;
+        }
+
+        .card-front .word { font-size: 1.2em; font-weight: bold; margin-top: 5px; }
+        .card-front .pinyin { font-size: 0.9em; color: #666; }
+
+        /* --- 新增：配對完成的收集區 --- */
+        .matched-container {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 15px;
+            justify-content: center;
+            margin-top: 30px;
+            width: 100%;
+            max-width: 800px;
+            min-height: 120px;
+            border-top: 3px dashed #d32f2f;
+            padding-top: 20px;
+        }
+
+        .matched-item {
+            display: flex;
+            align-items: center;
+            background: white;
+            padding: 10px 15px;
+            border-radius: 12px;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+            border: 2px solid #d32f2f;
+            cursor: pointer;
+            transition: transform 0.2s, background 0.2s;
+            gap: 15px;
+        }
+
+        .matched-item:hover {
+            transform: scale(1.05);
+            background: #fff8e1;
+        }
+
+        .matched-item img {
+            width: 60px;
+            height: 60px;
+            object-fit: contain;
+            border-radius: 8px;
+        }
+
+        .matched-item .info {
+            display: flex;
+            flex-direction: column;
+            text-align: left;
+        }
+
+        .matched-item .word { font-size: 1.3em; font-weight: bold; color: #d32f2f; }
+        .matched-item .pinyin { font-size: 0.9em; color: #555; }
+        .matched-item .speaker { font-size: 1.5em; }
+
+        /* 彈跳視窗系列 */
+        #feedback-modal, #match-popup {
+            display: none;
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: white;
+            padding: 30px;
+            text-align: center;
+            z-index: 200;
+        }
+
+        #feedback-modal {
+            border-radius: 20px;
+            box-shadow: 0 0 20px rgba(0,0,0,0.3);
+            border: 5px solid #ffcc00;
+            z-index: 300;
+        }
+
+        #feedback-modal h2 { color: #d32f2f; font-size: 2em; margin-bottom: 20px; }
+        
+        .modal-buttons {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+        }
+
+        button {
+            background: #d32f2f;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 1.1em;
+            font-weight: bold;
+            transition: opacity 0.2s;
+        }
+        button:hover { opacity: 0.8; }
+        .btn-secondary { background: #1976d2; }
+        .btn-success { background: #2e7d32; }
+
+        #match-popup {
+            border-radius: 25px;
+            box-shadow: 0 0 30px rgba(0,0,0,0.4);
+            border: 6px solid #ffcc00;
+            width: 280px;
+        }
+        #match-popup img { width: 180px; height: 180px; object-fit: contain; margin-bottom: 15px; }
+        .popup-word { font-size: 2.2em; font-weight: bold; color: #d32f2f; margin: 5px 0; }
+        .popup-pinyin { font-size: 1.1em; color: #555; }
+
+        /* 左下、右下切換按鈕 */
+        .floating-controls {
+            position: fixed;
+            bottom: 20px;
+            left: 0;
+            right: 0;
+            display: flex;
+            justify-content: space-between;
+            padding: 0 20px;
+            pointer-events: none; /* 避免擋住畫面點擊 */
+            z-index: 100;
+        }
+
+        .floating-controls button {
+            pointer-events: auto; /* 恢復按鈕點擊 */
+            border-radius: 30px;
+            padding: 12px 25px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+        }
+        
+        /* 當前模式按鈕高亮 */
+        .active-mode-btn {
+            border: 3px solid #ffcc00;
+            transform: scale(1.05);
+        }
+
+    </style>
+</head>
+<body>
+
+    <h1>🏮 臺灣夜市對對碰 🏮</h1>
+    <div id="mode-title" class="mode-title">第一頁：看圖認字 (正面)</div>
+    <p class="instructions" id="instruction-text">
+        請將「圖片」與正確的「生詞」配對<br>
+        Please match the "images" with the correct "vocabulary".
+    </p>
+
+    <div class="game-container" id="game-board"></div>
+
+    <div class="matched-container" id="matched-container"></div>
+
+    <div class="floating-controls">
+        <button id="btn-mode1" class="btn-secondary active-mode-btn" onclick="switchMode(1)">📖 第一頁 (正面)</button>
+        <button id="btn-mode2" class="btn-success" onclick="switchMode(2)">🧠 第二頁 (反面)</button>
+    </div>
+
+    <div id="match-popup">
+        <img id="popup-img" src="" alt="match">
+        <div id="popup-word" class="popup-word"></div>
+        <div id="popup-pinyin" class="popup-pinyin"></div>
+    </div>
+
+    <div id="feedback-modal">
+        <h2 id="feedback-text">太棒了！</h2>
+        <div class="modal-buttons" id="modal-actions">
+            </div>
+    </div>
+
+    <script>
+        const items = [
+            { id: 1, name: '夜市', pinyin: 'yè shì', img: 'https://i.postimg.cc/TYBqB83g/20230921093117-b34ba6ac-me.jpg' },
+            { id: 2, name: '小吃', pinyin: 'xiǎo chī', img: 'https://i.postimg.cc/1X2wx6Pd/00000_12.jpg' },
+            { id: 3, name: '老闆', pinyin: 'lǎo bǎn', img: 'https://i.postimg.cc/xCg3ZcX2/xia-zai.jpg' },
+            { id: 4, name: '雞排', pinyin: 'jī pái', img: 'https://i.postimg.cc/D0yBf194/b193016e7b200014.jpg' },
+            { id: 5, name: '珍珠奶茶', pinyin: 'zhēn zhū nǎi chá', img: 'https://i.postimg.cc/85khLNtR/34.jpg' }
+        ];
+
+        let flippedCards = [];
+        let matchedCount = 0;
+        let isLocked = false; 
+        let currentMode = 1; // 1 = 正面, 2 = 反面
+
+        function switchMode(mode) {
+            currentMode = mode;
+            document.getElementById('feedback-modal').style.display = 'none';
+            initGame();
+        }
+
+        function updateUI() {
+            // 更新標題與按鈕樣式
+            const title = document.getElementById('mode-title');
+            const btn1 = document.getElementById('btn-mode1');
+            const btn2 = document.getElementById('btn-mode2');
+
+            if (currentMode === 1) {
+                title.innerText = "第一頁：看圖認字 (正面)";
+                btn1.classList.add('active-mode-btn');
+                btn2.classList.remove('active-mode-btn');
+            } else {
+                title.innerText = "第二頁：記憶挑戰 (反面)";
+                btn2.classList.add('active-mode-btn');
+                btn1.classList.remove('active-mode-btn');
+            }
+        }
+
+        function initGame() {
+            const board = document.getElementById('game-board');
+            const matchedContainer = document.getElementById('matched-container');
+            
+            board.innerHTML = '';
+            matchedContainer.innerHTML = ''; // 清空下方收集區
+            matchedCount = 0;
+            flippedCards = [];
+            isLocked = false;
+            
+            updateUI();
+
+            const cardData = [
+                ...items.map(item => ({ ...item, type: 'img' })),
+                ...items.map(item => ({ ...item, type: 'text' }))
+            ].sort(() => Math.random() - 0.5);
+
+            cardData.forEach((data) => {
+                const card = document.createElement('div');
+                card.classList.add('card');
+                
+                // 第一頁預設全翻開
+                if (currentMode === 1) {
+                    card.classList.add('flipped');
+                }
+
+                card.dataset.id = data.id;
+                card.dataset.name = data.name;
+                
+                card.innerHTML = `
+                    <div class="card-face card-back"></div>
+                    <div class="card-face card-front">
+                        ${data.type === 'img' 
+                            ? `<img src="${data.img}" alt="${data.name}">` 
+                            : `<div class="word">${data.name}</div><div class="pinyin">${data.pinyin}</div>`}
+                    </div>
+                `;
+                
+                card.addEventListener('click', () => handleCardClick(card));
+                board.appendChild(card);
+            });
+        }
+
+        function handleCardClick(card) {
+            if (isLocked) return; 
+            if (card.classList.contains('matched')) return;
+
+            if (currentMode === 1) {
+                // 第一頁邏輯：因為卡片已經翻開，用黃色外框標記選擇狀態
+                if (card.classList.contains('selected')) {
+                    // 取消選取
+                    card.classList.remove('selected');
+                    flippedCards = flippedCards.filter(c => c !== card);
+                    return;
+                }
+                if (flippedCards.length < 2) {
+                    card.classList.add('selected');
+                    flippedCards.push(card);
+                    if (flippedCards.length === 2) checkMatch();
+                }
+            } else {
+                // 第二頁邏輯：傳統翻牌記憶
+                if (card.classList.contains('flipped')) return;
+                if (flippedCards.length < 2) {
+                    card.classList.add('flipped');
+                    flippedCards.push(card);
+                    if (flippedCards.length === 2) checkMatch();
+                }
+            }
+        }
+
+        function checkMatch() {
+            const [card1, card2] = flippedCards;
+            const isMatch = card1.dataset.id === card2.dataset.id;
+        
+            if (isMatch) {
+                isLocked = true; 
+                card1.classList.add('matched');
+                card2.classList.add('matched');
+        
+                const itemData = items.find(it => it.id == card1.dataset.id);
+                
+                // 顯示彈跳視窗
+                const popup = document.getElementById('match-popup');
+                document.getElementById('popup-img').src = itemData.img;
+                document.getElementById('popup-word').innerText = itemData.name;
+                document.getElementById('popup-pinyin').innerText = itemData.pinyin;
+                
+                popup.style.display = 'block';
+                speak(itemData.name); 
+        
+                // 1.5 秒後關閉彈窗並將卡牌移至下方
+                setTimeout(() => {
+                    popup.style.display = 'none';
+                    
+                    // 在下方新增發音字卡
+                    addMatchedItem(itemData);
+
+                    isLocked = false;
+                    flippedCards = [];
+                    matchedCount++;
+                    if (matchedCount === items.length) {
+                        setTimeout(showWinMessage, 500);
+                    }
+                }, 1500);
+        
+            } else {
+                isLocked = true;
+                setTimeout(() => {
+                    if (currentMode === 1) {
+                        card1.classList.remove('selected');
+                        card2.classList.remove('selected');
+                    } else {
+                        card1.classList.remove('flipped');
+                        card2.classList.remove('flipped');
+                    }
+                    flippedCards = [];
+                    isLocked = false;
+                }, 1000);
+            }
+        }
+
+        // 將配對好的字詞加到下方發音區
+        function addMatchedItem(data) {
+            const container = document.getElementById('matched-container');
+            const item = document.createElement('div');
+            item.className = 'matched-item';
+            item.onclick = () => speak(data.name);
+            
+            item.innerHTML = `
+                <img src="${data.img}" alt="${data.name}">
+                <div class="info">
+                    <div class="word">${data.name}</div>
+                    <div class="pinyin">${data.pinyin}</div>
+                </div>
+                <div class="speaker">🔊</div>
+            `;
+            container.appendChild(item);
+        }
+
+        function speak(text) {
+            const synth = window.speechSynthesis;
+            const utter = new SpeechSynthesisUtterance(text);
+            utter.lang = 'zh-TW';
+            synth.speak(utter);
+        }
+
+        function showWinMessage() {
+            const modal = document.getElementById('feedback-modal');
+            const actions = document.getElementById('modal-actions');
+            modal.style.display = 'block';
+            speak("太棒了！");
+
+            if (currentMode === 1) {
+                // 第一頁過關：詢問要留著還是進第二頁
+                actions.innerHTML = `
+                    <button class="btn-secondary" onclick="switchMode(1)">再玩一次 (第一頁)</button>
+                    <button class="btn-success" onclick="switchMode(2)">挑戰第二頁 (蓋牌)</button>
+                `;
+            } else {
+                // 第二頁過關
+                actions.innerHTML = `
+                    <button class="btn-secondary" onclick="switchMode(1)">回到第一頁</button>
+                    <button class="btn-success" onclick="switchMode(2)">再挑戰一次</button>
+                `;
+            }
+        }
+
+        initGame();
+    </script>
+</body>
+</html>
