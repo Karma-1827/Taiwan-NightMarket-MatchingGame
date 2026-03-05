@@ -21,11 +21,32 @@
             margin: 0;
             padding: 20px 20px 80px 20px; /* 底部預留按鈕空間 */
             color: var(--text-color);
+            position: relative; /* 讓右上角按鈕可以絕對定位 */
         }
 
-        h1 { color: #8b0000; margin-bottom: 5px; text-align: center; }
-        .mode-title { font-size: 1.2em; color: #d32f2f; font-weight: bold; margin-bottom: 10px;}
+        h1 { color: #8b0000; margin-bottom: 15px; text-align: center; }
         .instructions { margin-bottom: 20px; font-size: 1.1em; text-align: center; line-height: 1.6;}
+
+        /* 完全重新開始按鈕 */
+        .btn-restart-full {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: #ff5722;
+            color: white;
+            border: none;
+            padding: 10px 15px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 1em;
+            font-weight: bold;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+            transition: transform 0.2s, opacity 0.2s;
+        }
+        .btn-restart-full:hover {
+            opacity: 0.8;
+            transform: scale(1.05);
+        }
 
         /* 遊戲區域 */
         .game-container {
@@ -37,6 +58,13 @@
 
         @media (max-width: 650px) {
             .game-container { grid-template-columns: repeat(3, 100px); }
+            /* 手機版時取消絕對定位，改放標題下方 */
+            .btn-restart-full {
+                position: relative;
+                top: 0;
+                right: 0;
+                margin-bottom: 15px;
+            }
         }
 
         .card {
@@ -224,8 +252,9 @@
 </head>
 <body>
 
+    <button class="btn-restart-full" onclick="fullRestart()">🔄 完全重新開始</button>
+
     <h1>🏮 臺灣夜市對對碰 🏮</h1>
-    <div id="mode-title" class="mode-title">第一頁：看圖認字 (正面)</div>
     <p class="instructions" id="instruction-text">
         請將「圖片」與正確的「生詞」配對<br>
         Please match the "images" with the correct "vocabulary".
@@ -236,8 +265,8 @@
     <div class="matched-container" id="matched-container"></div>
 
     <div class="floating-controls" id="floating-controls" style="display: none;">
-        <button id="btn-mode1" class="btn-secondary active-mode-btn" onclick="switchMode(1)">📖 第一頁 (正面)</button>
-        <button id="btn-mode2" class="btn-success" onclick="switchMode(2)">🧠 第二頁 (反面)</button>
+        <button id="btn-mode1" class="btn-secondary active-mode-btn" onclick="switchMode(1)">📖 正面玩法</button>
+        <button id="btn-mode2" class="btn-success" onclick="switchMode(2)">🧠 反面玩法</button>
     </div>
 
     <div id="match-popup">
@@ -272,17 +301,26 @@
             initGame();
         }
 
+        function fullRestart() {
+            // 重置回正面玩法
+            currentMode = 1; 
+            // 關閉所有視窗與懸浮按鈕
+            document.getElementById('feedback-modal').style.display = 'none';
+            document.getElementById('match-popup').style.display = 'none';
+            document.getElementById('floating-controls').style.display = 'none';
+            // 重新初始化
+            initGame();
+        }
+
         function updateUI() {
-            const title = document.getElementById('mode-title');
             const btn1 = document.getElementById('btn-mode1');
             const btn2 = document.getElementById('btn-mode2');
 
+            // 僅更新按鈕的高亮狀態
             if (currentMode === 1) {
-                title.innerText = "第一頁：看圖認字 (正面)";
                 btn1.classList.add('active-mode-btn');
                 btn2.classList.remove('active-mode-btn');
             } else {
-                title.innerText = "第二頁：記憶挑戰 (反面)";
                 btn2.classList.add('active-mode-btn');
                 btn1.classList.remove('active-mode-btn');
             }
@@ -309,7 +347,7 @@
                 const card = document.createElement('div');
                 card.classList.add('card');
                 
-                // 第一頁預設全翻開
+                // 正面玩法預設全翻開
                 if (currentMode === 1) {
                     card.classList.add('flipped');
                 }
@@ -440,12 +478,12 @@
 
             if (currentMode === 1) {
                 actions.innerHTML = `
-                    <button class="btn-secondary" onclick="switchMode(1)">再玩一次 (第一頁)</button>
-                    <button class="btn-success" onclick="switchMode(2)">挑戰第二頁 (蓋牌)</button>
+                    <button class="btn-secondary" onclick="switchMode(1)">再玩一次 (正面玩法)</button>
+                    <button class="btn-success" onclick="switchMode(2)">挑戰反面玩法</button>
                 `;
             } else {
                 actions.innerHTML = `
-                    <button class="btn-secondary" onclick="switchMode(1)">回到第一頁</button>
+                    <button class="btn-secondary" onclick="switchMode(1)">回到正面玩法</button>
                     <button class="btn-success" onclick="switchMode(2)">再挑戰一次</button>
                 `;
             }
