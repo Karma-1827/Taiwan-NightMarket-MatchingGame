@@ -94,7 +94,7 @@
         .card-front .word { font-size: 1.2em; font-weight: bold; margin-top: 5px; }
         .card-front .pinyin { font-size: 0.9em; color: #666; }
 
-        /* --- 新增：配對完成的收集區 --- */
+        /* 配對完成的收集區 */
         .matched-container {
             display: flex;
             flex-wrap: wrap;
@@ -202,21 +202,19 @@
             bottom: 20px;
             left: 0;
             right: 0;
-            display: flex;
             justify-content: space-between;
             padding: 0 20px;
-            pointer-events: none; /* 避免擋住畫面點擊 */
+            pointer-events: none;
             z-index: 100;
         }
 
         .floating-controls button {
-            pointer-events: auto; /* 恢復按鈕點擊 */
+            pointer-events: auto;
             border-radius: 30px;
             padding: 12px 25px;
             box-shadow: 0 4px 10px rgba(0,0,0,0.3);
         }
         
-        /* 當前模式按鈕高亮 */
         .active-mode-btn {
             border: 3px solid #ffcc00;
             transform: scale(1.05);
@@ -237,7 +235,7 @@
 
     <div class="matched-container" id="matched-container"></div>
 
-    <div class="floating-controls">
+    <div class="floating-controls" id="floating-controls" style="display: none;">
         <button id="btn-mode1" class="btn-secondary active-mode-btn" onclick="switchMode(1)">📖 第一頁 (正面)</button>
         <button id="btn-mode2" class="btn-success" onclick="switchMode(2)">🧠 第二頁 (反面)</button>
     </div>
@@ -275,7 +273,6 @@
         }
 
         function updateUI() {
-            // 更新標題與按鈕樣式
             const title = document.getElementById('mode-title');
             const btn1 = document.getElementById('btn-mode1');
             const btn2 = document.getElementById('btn-mode2');
@@ -339,9 +336,7 @@
             if (card.classList.contains('matched')) return;
 
             if (currentMode === 1) {
-                // 第一頁邏輯：因為卡片已經翻開，用黃色外框標記選擇狀態
                 if (card.classList.contains('selected')) {
-                    // 取消選取
                     card.classList.remove('selected');
                     flippedCards = flippedCards.filter(c => c !== card);
                     return;
@@ -352,7 +347,6 @@
                     if (flippedCards.length === 2) checkMatch();
                 }
             } else {
-                // 第二頁邏輯：傳統翻牌記憶
                 if (card.classList.contains('flipped')) return;
                 if (flippedCards.length < 2) {
                     card.classList.add('flipped');
@@ -373,7 +367,6 @@
         
                 const itemData = items.find(it => it.id == card1.dataset.id);
                 
-                // 顯示彈跳視窗
                 const popup = document.getElementById('match-popup');
                 document.getElementById('popup-img').src = itemData.img;
                 document.getElementById('popup-word').innerText = itemData.name;
@@ -382,11 +375,8 @@
                 popup.style.display = 'block';
                 speak(itemData.name); 
         
-                // 1.5 秒後關閉彈窗並將卡牌移至下方
                 setTimeout(() => {
                     popup.style.display = 'none';
-                    
-                    // 在下方新增發音字卡
                     addMatchedItem(itemData);
 
                     isLocked = false;
@@ -413,7 +403,6 @@
             }
         }
 
-        // 將配對好的字詞加到下方發音區
         function addMatchedItem(data) {
             const container = document.getElementById('matched-container');
             const item = document.createElement('div');
@@ -441,17 +430,20 @@
         function showWinMessage() {
             const modal = document.getElementById('feedback-modal');
             const actions = document.getElementById('modal-actions');
+            const floatingControls = document.getElementById('floating-controls');
+
+            // 觸發破關後，顯示常駐的左下右下切換按鈕
+            floatingControls.style.display = 'flex';
+
             modal.style.display = 'block';
             speak("太棒了！");
 
             if (currentMode === 1) {
-                // 第一頁過關：詢問要留著還是進第二頁
                 actions.innerHTML = `
                     <button class="btn-secondary" onclick="switchMode(1)">再玩一次 (第一頁)</button>
                     <button class="btn-success" onclick="switchMode(2)">挑戰第二頁 (蓋牌)</button>
                 `;
             } else {
-                // 第二頁過關
                 actions.innerHTML = `
                     <button class="btn-secondary" onclick="switchMode(1)">回到第一頁</button>
                     <button class="btn-success" onclick="switchMode(2)">再挑戰一次</button>
